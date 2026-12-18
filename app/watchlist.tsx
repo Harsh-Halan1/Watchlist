@@ -216,6 +216,8 @@ export default function Watchlist() {
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [trackedOnly, setTrackedOnly] = useState(false);
   const [recommendations, setRecommendations] = useState<RecommendationResult | null>(null);
+  const [recommendationLimit, setRecommendationLimit] = useState(12);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [recommendationError, setRecommendationError] = useState('');
   const [loadingRecommendations, setLoadingRecommendations] = useState(false);
   const [airingFilter, setAiringFilter] = useState<AiringFilter>('all');
@@ -255,6 +257,7 @@ export default function Watchlist() {
   }
 
   async function loadRecommendations() {
+    setRecommendationLimit(12);
     setLoadingRecommendations(true);
     setRecommendationError('');
     try { setRecommendations(await api<RecommendationResult>('/api/recommendations')); }
@@ -465,6 +468,15 @@ export default function Watchlist() {
       (!lowOnly || fanservice !== 'flagged' && lowTitles.includes(media.id)) &&
       (recommendationFanservice === 'all' || recommendationFanservice ===
         (fanservice === 'flagged' ? 'flagged' : lowTitles.includes(media.id) ? 'low' : 'unknown')));
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || view !== 'recommendations' || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(records => {
+      if (records.some(record => record.isIntersecting)) setRecommendationLimit(n => n + 12);
+    }, { rootMargin: '500px 0px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [view, recommendationLimit, visibleRecommendations.length, loadingRecommendations]);
   const scheduleDays = new Map<string, ScheduledEpisode[]>();
   for (const item of scheduled ?? []) {
     if (item.airingAt * 1000 <= Date.now() || (trackedOnly && !tracked.has(item.media.id))) continue;
@@ -620,35 +632,38 @@ export default function Watchlist() {
             : !recommendations?.hasSeeds ? <p>Log an episode or finish a show you enjoyed to get your first picks.</p>
             : !visibleRecommendations.length ? <p>{showSkipped ? 'No skipped picks in these recommendations.' : airingFilter !== 'all' || lowOnly || genreFilter || recommendationFanservice !== 'all'
               ? 'No picks match these filters.' : 'No new picks yet. Try again after updating your watchlist.'}</p>
-            : <ul className={styles.cards}>{visibleRecommendations.map(({ media, because, fanservice }) => {
-              const markedLow = lowTitles.includes(media.id);
-              return <li className={`${styles.card} ${styles.recommendationCard}`} key={media.id}>
-                <PosterButton media={media} onPreview={setPreview} />
-                <div className={styles.cardInfo}>
-                  <h3>{displayName(media)}</h3>
-                  <p>{episodeCount(media)} · {media.status === 'RELEASING' ? 'Airing now' : 'Finished airing'}</p>
-                  <p>Recommended for fans of <strong className={styles.sourceTitle}>{titleName(because)}</strong>.</p>
-                  <div className={styles.fanserviceRow}>
+            : <>
+              <ul className={styles.recommendationGrid}>{visibleRecommendations.slice(0, recommendationLimit).map(({ media, because, fanservice }) => {
+                const markedLow = lowTitles.includes(media.id);
+                return <li className={styles.recommendationTile} key={media.id}>
+                  <div className={styles.tilePoster}><PosterButton media={media} onPreview={setPreview} /></div>
+                  <div className={styles.tileInfo}>
+                    <h3 className={styles.clampedTitle}><button type="button" onClick={() => setPreview(media)}
+                      title={displayName(media)}>{displayName(media)}</button></h3>
+                    <p>{episodeCount(media)} · {media.status === 'RELEASING' ? 'Airing now' : 'Finished airing'}</p>
+                    {!!media.genres?.length && <p className={styles.tileGenres}>{media.genres.join(' · ')}</p>}
+                    <p className={styles.clampedReason} title={titleName(because)}>Because you watched <strong>{titleName(because)}</strong></p>
                     <p>{fanserviceLabels[markedLow && fanservice !== 'flagged' ? 'low' : fanservice]}</p>
-                    {fanservice !== 'flagged' && <button className={styles.markLow} aria-pressed={markedLow}
-                      title="Mark as low fanservice" disabled={syncingPreferences} onClick={() =>
-                        void changePreferences({ action: 'set', kind: 'lowFanservice', id: media.id, enabled: !markedLow })}>
-                      <ControlLabel icon="shield">Mark as low fanservice</ControlLabel>
-                    </button>}
                   </div>
-                </div>
-                <div className={styles.actions}>
-                  {!showSkipped && <button className={styles.secondary} title="Add to list"
-                    aria-label={'Add ' + displayName(media)} disabled={editing || saving !== null}
-                    onClick={() => void openEntry(media)}><ControlLabel icon="add">Add to list</ControlLabel></button>}
-                  <button className={styles.secondary} title={showSkipped ? 'Restore recommendation' : 'Skip recommendation'}
-                    aria-label={(showSkipped ? 'Restore ' : 'Skip ') + displayName(media)}
-                    disabled={syncingPreferences} onClick={() => void toggleSkip(media)}>
-                    <ControlLabel icon={showSkipped ? 'restore' : 'dropped'}>{showSkipped ? 'Restore' : 'Skip'}</ControlLabel>
-                  </button>
-                </div>
-              </li>;
-            })}</ul>}
+                  <div className={styles.tileActions}>
+                    {!showSkipped && <button type="button" className={styles.primary} disabled={editing || saving !== null}
+                      onClick={() => void openEntry(media)}>+ Add to list</button>}
+                    <button type="button" className={styles.secondary} disabled={syncingPreferences}
+                      title={showSkipped ? 'Restore' : 'Skip'} aria-label={(showSkipped ? 'Restore ' : 'Skip ') + displayName(media)}
+                      onClick={() => void toggleSkip(media)}><ControlLabel icon={showSkipped ? 'restore' : 'dropped'}>{showSkipped ? 'Restore' : 'Skip'}</ControlLabel></button>
+                    {!showSkipped && fanservice !== 'flagged' && <button type="button" className={styles.secondary}
+                      aria-pressed={markedLow} disabled={syncingPreferences} title={markedLow ? 'Unmark low fanservice' : 'Mark low fanservice'}
+                      aria-label={(markedLow ? 'Unmark low fanservice for ' : 'Mark low fanservice for ') + displayName(media)}
+                      onClick={() => void changePreferences({ action: 'set', kind: 'lowFanservice', id: media.id, enabled: !markedLow })}>
+                      <ControlLabel icon="shield">{markedLow ? 'Unmark low' : 'Mark low fanservice'}</ControlLabel></button>}
+                  </div>
+                </li>;
+              })}</ul>
+              {visibleRecommendations.length > recommendationLimit && <div ref={loadMoreRef} className={styles.loadPicks}>
+                <button type="button" className={styles.secondary} onClick={() => setRecommendationLimit(n => n + 12)}>Load more</button>
+                <span className={styles.muted}>Showing {recommendationLimit} of {visibleRecommendations.length}</span>
+              </div>}
+            </>}
         </section>
         : <>
           <div className={styles.watchControls}>

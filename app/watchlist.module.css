@@ -340,3 +340,44 @@
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
 }
+
+.recommendationGrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 1rem; list-style: none; padding: 0; margin: 1rem 0;
+}
+.recommendationTile {
+  min-width: 0; display: flex; flex-direction: column; gap: .65rem;
+  padding: .75rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--input);
+}
+.tilePoster .posterButton { width: 100%; }
+.tilePoster .cover { width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.tileInfo { display: grid; gap: .3rem; overflow-wrap: anywhere; }
+.tileInfo h3 { font-size: 1.1rem; line-height: 1.3; }
+.tileInfo p { font-size: .85rem; color: var(--muted); }
+.tileInfo strong { color: var(--ink); }
+.tileGenres { color: var(--accent) !important; }
+.tileActions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; }
+.tileActions button { font-size: .8rem; min-height: 40px; padding: .4rem .6rem; }
+.tileActions .primary { flex: 1 1 100%; }
+.tileActions button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.loadPicks { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 1rem 0 2rem; }
+@media (max-width: 600px) {
+  .recommendationGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .recommendationTile { padding: .5rem; gap: .5rem; }
+  .tileInfo h3 { font-size: .95rem; }
+  .tileActions button { min-height: 44px; }
+}
+@media (max-width: 320px) {
+  .recommendationGrid { grid-template-columns: 1fr; }
+}
+
+.clampedTitle button, .clampedReason { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.clampedTitle button { -webkit-line-clamp: 2; line-clamp: 2; width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.clampedTitle button:hover { color: var(--accent); }
+.clampedReason { -webkit-line-clamp: 2; line-clamp: 2; }
+
+.tileActions button:has(.compactLabel) { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+@media (max-width: 600px) {
+  .tileActions button:has(.compactLabel) { width: 44px; min-height: 44px; padding: 0; }
+  .tileActions .compactLabel { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
