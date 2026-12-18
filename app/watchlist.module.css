@@ -303,3 +303,40 @@
 .filterPanel .pillGroup { flex-basis: 100%; }
 .filterPanel .pills .filterChip { min-height: 44px; padding: .45rem .85rem; }
 .filterPanel[hidden] { display: none; }
+
+
+@media (max-width: 480px) {
+  .views { gap: .35rem; }
+  .views .navFilter {
+    width: auto; min-width: 44px; min-height: 44px;
+    padding: .5rem .65rem; gap: .35rem;
+  }
+  .views .navFilter .compactLabel {
+    position: static; width: auto; height: auto; clip-path: none;
+    padding: 0; overflow: visible; white-space: nowrap;
+  }
+  .filters {
+    display: flex; flex-wrap: wrap; gap: .25rem;
+    padding-block: .5rem; border-bottom: 1px solid var(--line);
+  }
+  .filters button, .filters .refresh {
+    min-width: 42px; min-height: 44px; margin: 0;
+    padding: .35rem .45rem; justify-content: center; gap: .25rem;
+    border: 1px solid transparent; border-radius: .4rem;
+  }
+  .filters .compactLabel {
+    position: absolute; width: 1px; height: 1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .filters button:not(.refresh) .icon { display: block; }
+  .filters .count { margin: 0; padding: 0; font-size: .75rem; }
+  .filters button[aria-pressed='true'] { border-color: var(--accent); }
+}
+
+@media (max-width: 480px) {
+  .views .navFilter { width: 44px; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .views .navFilter .compactLabel {
+    position: absolute; width: 1px; height: 1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
