@@ -43,6 +43,7 @@ const preferencesPath = '/api/recommendation-preferences';
 const lowFanserviceKey = 'watchlist-low-fanservice';
 const skippedKey = (viewerId?: number) => 'watchlist-skipped-' + viewerId;
 const icons = {
+  compact: 'M4 5h5v5H4zM12 6h8M12 9h6M4 14h5v5H4zM12 15h8M12 18h6',
   all: 'M4 6h16M4 12h16M4 18h16',
   status: 'M4 7h16M7 12h10m-7 5h4',
   sparkle: 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z',
@@ -205,11 +206,14 @@ export default function Watchlist() {
   const [filter, setFilter] = useState('All');
   const [listSearch, setListSearch] = useState('');
   const [listSort, setListSort] = useState('recent');
+  const [compact, setCompact] = useState(false);
+  useEffect(() => { try { setCompact(localStorage.getItem("watchlist-compact") === "true"); } catch {} }, []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [recommendationFiltersOpen, setRecommendationFiltersOpen] = useState(false);
   const [listGenre, setListGenre] = useState('');
   const [listFanservice, setListFanservice] = useState('all');
   const [recommendationFanservice, setRecommendationFanservice] = useState('all');
+  const navigationAnchor = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'watchlist' | 'recommendations' | 'schedule'>('watchlist');
   const [scheduled, setScheduled] = useState<ScheduledEpisode[] | null>(null);
   const [scheduleError, setScheduleError] = useState('');
@@ -244,6 +248,23 @@ export default function Watchlist() {
   const [rating, setRating] = useState('');
   const [status, setStatus] = useState<Status | ''>('');
   const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const panelId = view === 'watchlist' && filtersOpen ? 'watchlist-filters'
+      : view === 'recommendations' && recommendationFiltersOpen ? 'recommendation-filters' : null;
+    if (!panelId) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(panelId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, filtersOpen, recommendationFiltersOpen]);
+
+  function navigateView(next: 'watchlist' | 'recommendations' | 'schedule') {
+    if (navigationAnchor.current && navigationAnchor.current.getBoundingClientRect().top < 0) {
+      navigationAnchor.current.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+    setView(next);
+  }
 
   async function loadList() {
     setLoading(true);
@@ -513,20 +534,21 @@ export default function Watchlist() {
           {searchOpen ? 'Close search' : '+ Add anime'}
         </button>}
       </div>
-      {session?.name && <nav className={styles.views} aria-label="Anime Tracker views">
+      {session?.name && <><div ref={navigationAnchor} className={styles.navigationAnchor} /><nav className={styles.views} aria-label="Anime Tracker views">
         <button className={styles.secondary} title="Watchlist" aria-pressed={view === 'watchlist'}
-          onClick={() => setView('watchlist')}><ControlLabel icon="all">Watchlist</ControlLabel></button>
+          onClick={() => navigateView('watchlist')}><ControlLabel icon="all">Watchlist</ControlLabel></button>
         <button className={styles.secondary} title="For You" aria-pressed={view === 'recommendations'} onClick={() => {
-          setView('recommendations');
+          navigateView('recommendations');
           void syncPreferences();
           if (!recommendations && !loadingRecommendations) void loadRecommendations();
         }}><ControlLabel icon="sparkle">For You</ControlLabel></button>
         <button className={styles.secondary} title="Schedule" aria-pressed={view === 'schedule'} onClick={() => {
-          setView('schedule');
+          navigateView('schedule');
           if (!scheduled && !loadingSchedule) void loadSchedule();
         }}><ControlLabel icon="calendar">Schedule</ControlLabel></button>
+        {view === "watchlist" && <button type="button" className={styles.compactToggle + " " + styles.secondary} aria-pressed={compact} title="Compact view" onClick={() => { const next = !compact; setCompact(next); try { localStorage.setItem("watchlist-compact", String(next)); } catch {} }}><ControlLabel icon="compact">Compact view</ControlLabel></button>}
         {view !== "schedule" && <button type="button" className={styles.navFilter + " " + styles.secondary} aria-expanded={view === "watchlist" ? filtersOpen : recommendationFiltersOpen} aria-controls={view === "watchlist" ? "watchlist-filters" : "recommendation-filters"} onClick={() => view === "watchlist" ? setFiltersOpen(v => !v) : setRecommendationFiltersOpen(v => !v)}><ControlLabel icon="status">Filters</ControlLabel></button>}
-      </nav>}
+      </nav></>}
       {searchOpen && <section className={styles.search} aria-label="Add anime">
         <form onSubmit={search}><label htmlFor="title">Anime title</label><div className={styles.row}>
           <input id="title" name="title" type="search" minLength={2} maxLength={120} required placeholder="Search AniList" />
@@ -652,10 +674,10 @@ export default function Watchlist() {
                       title={showSkipped ? 'Restore' : 'Skip'} aria-label={(showSkipped ? 'Restore ' : 'Skip ') + displayName(media)}
                       onClick={() => void toggleSkip(media)}><ControlLabel icon={showSkipped ? 'restore' : 'dropped'}>{showSkipped ? 'Restore' : 'Skip'}</ControlLabel></button>
                     {!showSkipped && fanservice !== 'flagged' && <button type="button" className={styles.secondary}
-                      aria-pressed={markedLow} disabled={syncingPreferences} title={markedLow ? 'Unmark low fanservice' : 'Mark low fanservice'}
-                      aria-label={(markedLow ? 'Unmark low fanservice for ' : 'Mark low fanservice for ') + displayName(media)}
+                      aria-pressed={markedLow} disabled={syncingPreferences} title={markedLow ? 'Unmark low fanservice' : 'Low fanservice'}
+                      aria-label={(markedLow ? 'Unmark low fanservice for ' : 'Low fanservice for ') + displayName(media)}
                       onClick={() => void changePreferences({ action: 'set', kind: 'lowFanservice', id: media.id, enabled: !markedLow })}>
-                      <ControlLabel icon="shield">{markedLow ? 'Unmark low' : 'Mark low fanservice'}</ControlLabel></button>}
+                      <ControlLabel icon="shield">{markedLow ? 'Unmark low' : 'Low fanservice'}</ControlLabel></button>}
                   </div>
                 </li>;
               })}</ul>
@@ -691,7 +713,7 @@ export default function Watchlist() {
               <button className={styles.secondary} onClick={() => { setListSearch(''); setListGenre(''); setListFanservice('all'); }}>Clear filters</button>}
           </div>
           </div>
-          <div className={styles.layout}>
+          <div className={styles.layout + (compact ? " " + styles.compactList : "")}>
           <nav aria-label="Watchlist status" className={styles.filters}>
             <button aria-pressed={filter === 'All'} onClick={() => setFilter('All')}>
               <Icon name="all" /><span className={styles.compactLabel}>All titles</span>
