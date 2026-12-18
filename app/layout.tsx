@@ -6,7 +6,7 @@ const themeScript = `(() => {
   let theme;
   try { theme = localStorage.getItem('watchlist-theme'); } catch {}
   if (theme !== 'light' && theme !== 'dark') {
-    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    theme = 'dark';
   }
   document.documentElement.dataset.theme = theme;
 })();`;

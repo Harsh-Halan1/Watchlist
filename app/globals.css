@@ -28,20 +28,20 @@ h1, h2, h3, p { margin: 0; }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #181e1b;
-  --ink: #eeeee4;
-  --muted: #b9c3b9;
-  --accent: #9ed0b2;
-  --accent-hover: #bae2c8;
-  --on-accent: #17291f;
-  --line: #414d45;
-  --control: #778a7c;
-  --hover: #29342d;
-  --selected: #304236;
-  --cover: #2b372f;
-  --input: #222d26;
-  --error: #ffada3;
-  --backdrop: #080d0aab;
+  --paper: #0c0d13;
+  --ink: #f1f2fa;
+  --muted: #adb4c8;
+  --accent: #66e5ef;
+  --accent-hover: #99f4fa;
+  --on-accent: #07171c;
+  --line: #292d40;
+  --control: #484f6b;
+  --hover: #191d2b;
+  --selected: #202c40;
+  --cover: #22283a;
+  --input: #131722;
+  --error: #ff91ba;
+  --backdrop: #080912bf;
 }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-theme-motion='on'] {
@@ -53,8 +53,8 @@ h1, h2, h3, p { margin: 0; }
   --scroll-track: #e9e4d8;
 }
 :root[data-theme='dark'] {
-  --scroll-thumb: #788c7d;
-  --scroll-track: #222c26;
+  --scroll-thumb: #4c6077;
+  --scroll-track: #131722;
 }
 
 @media (forced-colors: none) {

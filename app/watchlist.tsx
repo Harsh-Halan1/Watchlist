@@ -9,6 +9,7 @@ type Status = 'CURRENT' | 'PLANNING' | 'COMPLETED' | 'PAUSED' | 'DROPPED' | 'REP
 type Media = {
   id: number; title: { english?: string; romaji?: string; native?: string };
   episodes: number | null; status: string; format?: string; seasonYear?: number;
+  genres?: string[]; tags?: { name: string; isAdult?: boolean }[];
   coverImage?: { large?: string }; nextAiringEpisode?: { episode: number; airingAt: number } | null;
 };
 type Progress = { progress: number; status: Status; updatedAt: number; score?: number };
@@ -83,6 +84,11 @@ function displayStatus(entry: Entry): Status {
 
 const titleName = (title: Media['title']) => title.english ?? title.romaji ?? title.native ?? 'Untitled';
 const displayName = (media: Media) => titleName(media.title);
+const fanserviceTags = new Set(['nudity', 'sexual content', 'explicit sexual content', 'fanservice', 'ecchi']);
+function hasFanserviceFlag(media: Media) {
+  return !!media.genres?.includes('Ecchi') || !!media.tags?.some(tag => fanserviceTags.has(tag.name.toLowerCase()));
+}
+
 const episodeCount = (media: Media) => media.episodes != null && media.episodes > 0
   ? media.episodes + (media.episodes === 1 ? ' episode' : ' episodes')
   : 'Episode count unknown';
@@ -197,6 +203,13 @@ export default function Watchlist() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
+  const [listSearch, setListSearch] = useState('');
+  const [listSort, setListSort] = useState('recent');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [recommendationFiltersOpen, setRecommendationFiltersOpen] = useState(false);
+  const [listGenre, setListGenre] = useState('');
+  const [listFanservice, setListFanservice] = useState('all');
+  const [recommendationFanservice, setRecommendationFanservice] = useState('all');
   const [view, setView] = useState<'watchlist' | 'recommendations' | 'schedule'>('watchlist');
   const [scheduled, setScheduled] = useState<ScheduledEpisode[] | null>(null);
   const [scheduleError, setScheduleError] = useState('');
@@ -427,6 +440,17 @@ export default function Watchlist() {
   const selectedLimit = selected ? progressLimit(selected) : null;
   const selectedProgress = selected?.mediaListEntry?.progress ?? 0;
   const selectedMaximum = Math.max(selectedProgress, selectedLimit ?? 0);
+  const listGenres = [...new Set(entries.flatMap(entry => entry.media.genres ?? []))].sort((a, b) => a.localeCompare(b));
+  const matchesList = (entry: Entry) => {
+    const query = listSearch.trim().toLocaleLowerCase();
+    const flagged = hasFanserviceFlag(entry.media);
+    const low = !flagged && lowTitles.includes(entry.media.id);
+    const level = flagged ? 'flagged' : low ? 'low' : 'unknown';
+    return (!query || Object.values(entry.media.title).some(title => title?.toLocaleLowerCase().includes(query))) &&
+      (!listGenre || entry.media.genres?.includes(listGenre)) && (listFanservice === 'all' || listFanservice === level);
+  };
+  const filteredEntries = entries.filter(matchesList);
+  const activeFilters = Number(!!listSearch.trim()) + Number(!!listGenre) + Number(listFanservice !== 'all');
   const tracked = new Set(entries.map(entry => entry.media.id));
   const skipped = new Set(skippedTitles);
   const newRecommendations = recommendations?.items.filter(({ media }) => !tracked.has(media.id)) ?? [];
@@ -438,7 +462,9 @@ export default function Watchlist() {
     showSkipped ? skipped.has(media.id) :
       !skipped.has(media.id) && (airingFilter === 'all' || media.status === airingFilter) &&
       (!genreFilter || media.genres?.includes(genreFilter)) &&
-      (!lowOnly || fanservice !== 'flagged' && lowTitles.includes(media.id)));
+      (!lowOnly || fanservice !== 'flagged' && lowTitles.includes(media.id)) &&
+      (recommendationFanservice === 'all' || recommendationFanservice ===
+        (fanservice === 'flagged' ? 'flagged' : lowTitles.includes(media.id) ? 'low' : 'unknown')));
   const scheduleDays = new Map<string, ScheduledEpisode[]>();
   for (const item of scheduled ?? []) {
     if (item.airingAt * 1000 <= Date.now() || (trackedOnly && !tracked.has(item.media.id))) continue;
@@ -487,6 +513,7 @@ export default function Watchlist() {
           setView('schedule');
           if (!scheduled && !loadingSchedule) void loadSchedule();
         }}><ControlLabel icon="calendar">Schedule</ControlLabel></button>
+        {view !== "schedule" && <button type="button" className={styles.navFilter + " " + styles.secondary} aria-expanded={view === "watchlist" ? filtersOpen : recommendationFiltersOpen} aria-controls={view === "watchlist" ? "watchlist-filters" : "recommendation-filters"} onClick={() => view === "watchlist" ? setFiltersOpen(v => !v) : setRecommendationFiltersOpen(v => !v)}><ControlLabel icon="status">Filters</ControlLabel></button>}
       </nav>}
       {searchOpen && <section className={styles.search} aria-label="Add anime">
         <form onSubmit={search}><label htmlFor="title">Anime title</label><div className={styles.row}>
@@ -564,21 +591,16 @@ export default function Watchlist() {
             </details>)}
         </section>
         : view === 'recommendations' ? <section className={styles.section} aria-labelledby="for-you-title">
-          <h2 id="for-you-title">For You</h2>
-          <div className={styles.recommendationFilters}>
-            {!showSkipped && <div className={styles.airingFilters} role="group" aria-label="Airing status">
+          <div id="recommendation-filters" className={styles.recommendationFilters + " " + styles.filterPanel} hidden={!recommendationFiltersOpen}>
+            {!showSkipped && <div className={styles.pillGroup} role="group" aria-label="Airing status"><span>Airing status</span><div className={styles.pills}>
               {airingFilters.map(({ value, label, icon }) => <button key={value} type="button" className={styles.filterChip}
                 title={label} aria-pressed={airingFilter === value} onClick={() => setAiringFilter(value)}>
                 <ControlLabel icon={icon}>{label}</ControlLabel>
               </button>)}
-            </div>}
-            {!showSkipped && <button type="button" className={styles.filterChip} title="Low fanservice" aria-pressed={lowOnly}
-              onClick={() => setLowOnly(value => !value)}><ControlLabel icon="shield">Low fanservice</ControlLabel></button>}
-            {!showSkipped && genreOptions.length > 0 && <select className={styles.genreFilter} aria-label="Genre"
-              value={genreFilter} onChange={event => setGenreFilter(event.target.value)}>
-              <option value="">All genres</option>
-              {genreOptions.map(genre => <option key={genre} value={genre}>{genre}</option>)}
-            </select>}
+            </div></div>}
+{!showSkipped && <><div className={styles.pillGroup} role="group" aria-label="Fanservice"><span>Fanservice</span><div className={styles.pills}>{[['all','Any level'],['low','Marked low'],['flagged','AniList flagged'],['unknown','Unknown']].map(([value,label]) => <button type="button" key={value} className={styles.filterChip} aria-pressed={recommendationFanservice === value} onClick={() => setRecommendationFanservice(value)}>{label}</button>)}</div></div>
+<div className={styles.pillGroup} role="group" aria-label="Genre"><span>Genre</span><div className={styles.pills}>{[['','All genres'], ...genreOptions.map(g => [g,g])].map(([value,label]) => <button type="button" key={value} className={styles.filterChip} aria-pressed={genreFilter === value} onClick={() => setGenreFilter(value)}>{label}</button>)}</div></div>
+</>}
             {(skippedTitles.length > 0 || showSkipped) && <button type="button" className={styles.filterChip}
               title="Skipped picks" aria-pressed={showSkipped} onClick={() => setShowSkipped(value => !value)}>
               <ControlLabel icon="restore">Skipped picks</ControlLabel>
@@ -591,11 +613,12 @@ export default function Watchlist() {
               onClick={() => { void loadRecommendations(); void syncPreferences(); }}><ControlLabel icon="refresh">Refresh picks</ControlLabel></button>
             {preferencesError && <p role="alert">{preferencesError}</p>}
           </div>
+          <h2 id="for-you-title">For You</h2>
           {loadingRecommendations ? <p role="status">Finding recommendations…</p>
             : recommendationError ? <p role="alert">{recommendationError}</p>
             : !preferencesLoaded ? syncingPreferences && <p role="status">Loading recommendation preferences.</p>
             : !recommendations?.hasSeeds ? <p>Log an episode or finish a show you enjoyed to get your first picks.</p>
-            : !visibleRecommendations.length ? <p>{showSkipped ? 'No skipped picks in these recommendations.' : airingFilter !== 'all' || lowOnly || genreFilter
+            : !visibleRecommendations.length ? <p>{showSkipped ? 'No skipped picks in these recommendations.' : airingFilter !== 'all' || lowOnly || genreFilter || recommendationFanservice !== 'all'
               ? 'No picks match these filters.' : 'No new picks yet. Try again after updating your watchlist.'}</p>
             : <ul className={styles.cards}>{visibleRecommendations.map(({ media, because, fanservice }) => {
               const markedLow = lowTitles.includes(media.id);
@@ -627,16 +650,42 @@ export default function Watchlist() {
               </li>;
             })}</ul>}
         </section>
-        : <div className={styles.layout}>
+        : <>
+          <div className={styles.watchControls}>
+          <p className={styles.resultCount + " " + styles.muted}>{filteredEntries.length} of {entries.length} titles</p>
+          <div id="watchlist-filters" className={styles.listTools + " " + styles.filterPanel} hidden={!filtersOpen}>
+            <label>Search watchlist
+              <span className={styles.searchField}>
+                <input type="search" value={listSearch} onChange={event => setListSearch(event.target.value)}
+                  placeholder="Find a title" />
+                {listSearch && <button type="button" className={styles.clearSearch} aria-label="Clear watchlist search"
+                  onClick={() => setListSearch('')}>&times;</button>}
+              </span>
+            </label>
+            <label>Sort by
+              <select value={listSort} onChange={event => setListSort(event.target.value)}>
+                <option value="recent">Recently updated</option>
+                <option value="title">Title A–Z</option>
+                <option value="score">Your rating</option>
+                <option value="airing">Next airing</option>
+              </select>
+            </label>
+<div className={styles.pillGroup} role="group" aria-label="Genre"><span>Genre</span><div className={styles.pills}>{[['','All genres'], ...listGenres.map(g => [g,g])].map(([value,label]) => <button type="button" key={value} className={styles.filterChip} aria-pressed={listGenre === value} onClick={() => setListGenre(value)}>{label}</button>)}</div></div>
+<div className={styles.pillGroup} role="group" aria-label="Fanservice"><span>Fanservice</span><div className={styles.pills}>{[['all','Any level'],['low','Marked low'],['flagged','AniList flagged'],['unknown','Unknown']].map(([value,label]) => <button type="button" key={value} className={styles.filterChip} aria-pressed={listFanservice === value} onClick={() => setListFanservice(value)}>{label}</button>)}</div></div>
+            {(listSearch || listGenre || listFanservice !== 'all') &&
+              <button className={styles.secondary} onClick={() => { setListSearch(''); setListGenre(''); setListFanservice('all'); }}>Clear filters</button>}
+          </div>
+          </div>
+          <div className={styles.layout}>
           <nav aria-label="Watchlist status" className={styles.filters}>
             <button aria-pressed={filter === 'All'} onClick={() => setFilter('All')}>
               <Icon name="all" /><span className={styles.compactLabel}>All titles</span>
-              <span className={styles.count}>{entries.length}</span>
+              <span className={styles.count} title={entries.length + " total titles"}>{filteredEntries.length}</span>
             </button>
             {groups.map(group => <button key={group.label} aria-pressed={filter === group.label}
               onClick={() => setFilter(group.label)}>
               <Icon name={group.icon} /><span className={styles.compactLabel}>{group.label}</span>
-              <span className={styles.count}>{entries.filter(entry => group.values.includes(displayStatus(entry))).length}</span>
+              <span className={styles.count}>{filteredEntries.filter(entry => group.values.includes(displayStatus(entry))).length}</span>
             </button>)}
             <button className={styles.refresh} onClick={() => void loadList()} disabled={saving !== null}>
               <Icon name="refresh" /><span className={styles.compactLabel}>Refresh</span>
@@ -644,12 +693,24 @@ export default function Watchlist() {
           </nav>
           <div key={filter} className={styles.list}>
           {groups.filter(group => filter === 'All' || filter === group.label).map(group => {
-            const visible = entries.filter(entry => group.values.includes(displayStatus(entry)));
+            const query = listSearch.trim().toLocaleLowerCase();
+            const visible = entries.filter(entry => group.values.includes(displayStatus(entry)) &&
+              matchesList(entry))
+              .sort((a, b) => {
+                if (listSort === 'title') return displayName(a.media).localeCompare(displayName(b.media));
+                if (listSort === 'score') return (b.score ?? 0) - (a.score ?? 0) || b.updatedAt - a.updatedAt;
+                if (listSort === 'airing') return (a.media.nextAiringEpisode?.airingAt ?? Infinity) -
+                  (b.media.nextAiringEpisode?.airingAt ?? Infinity) || b.updatedAt - a.updatedAt;
+                return b.updatedAt - a.updatedAt;
+              });
+            const limit = group.label === 'Plan to Watch' || group.label === 'Completed' ? 5 : 3;
+            const limited = filter === 'All' && group.label !== 'Watching';
+            const displayed = limited ? visible.slice(0, limit) : visible;
             if (!visible.length && filter === 'All') return null;
             return <section className={styles.section} key={group.label}>
               <h2>{group.label === 'Watching' ? 'Continue Watching' : group.label}</h2>
               {visible.length === 0 && <p className={styles.muted}>No titles here yet.</p>}
-              <ul className={styles.cards}>{visible.map(entry => {
+              <ul className={styles.cards}>{displayed.map(entry => {
                 const { media, progress } = entry;
                 const now = Date.now();
                 const release = airing(media, progress, now);
@@ -686,12 +747,17 @@ export default function Watchlist() {
                   </div>
                 </li>;
               })}</ul>
+              {limited && visible.length > limit && <button type="button" className={`${styles.secondary} ${styles.viewAll}`}
+                onClick={() => setFilter(group.label)}>View all {visible.length} {group.label} titles</button>}
             </section>;
           })}
+          {(listSearch.trim() || listGenre || listFanservice !== 'all') && !entries.some(entry =>
+            (filter === 'All' || groups.some(group => group.label === filter && group.values.includes(displayStatus(entry)))) && matchesList(entry)) &&
+            <p role="status">No titles match your filters.</p>}
           {entries.length === 0 && filter === 'All' && <div className={styles.empty}><p>Your watchlist is empty.</p>
             <button className={styles.secondary} onClick={() => setSearchOpen(true)}>Add your first anime</button></div>}
           </div>
-        </div>}
+        </div></>}
     </main>
     {preview && <PosterPreview key={preview.id} media={preview} onClose={() => setPreview(null)} />}
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="entry-title" onClose={() => setSelected(null)}
