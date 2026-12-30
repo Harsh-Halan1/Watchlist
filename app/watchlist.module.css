@@ -105,7 +105,8 @@
 .actions .primary { min-width: 50px; }
 .actions .primary:disabled { background: var(--hover); color: var(--muted); border-color: var(--line); opacity: 1; }
 .search, .empty { border-block: 1px solid var(--line); padding: 1rem 0; }
-.search { margin-bottom: 1.25rem; max-width: 38rem; }
+.search { border: 0; padding: .25rem 0 1rem; margin-bottom: .5rem; max-width: 38rem; }
+.search .row { flex-wrap: wrap; }
 .search label { display: block; margin-bottom: .35rem; font-weight: 700; }
 .search input { flex: 1; min-width: 0; }
 .search .result {
@@ -361,6 +362,28 @@
 .tileActions .primary { flex: 1 1 100%; }
 .tileActions button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .loadPicks { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 1rem 0 2rem; }
+.pickActions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0; }
+.pickActions button, .markLow { display: inline-flex; align-items: center; gap: .4rem; }
+.fanserviceRow { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .82rem; }
+.fanserviceFlag { color: var(--error); font-weight: 650; }
+.fanserviceRow .markLow { min-height: 26px; padding: .15rem .35rem; line-height: 1.2; }
+.preferenceError { color: var(--error); display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.scheduleGrid {
+  list-style: none; padding: 0; margin: .5rem 0 1rem;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: .8rem;
+}
+.scheduleTile {
+  min-width: 0; display: flex; flex-direction: column; gap: .55rem; padding: .65rem;
+  border: 1px solid var(--line); border-radius: .7rem; background: var(--input);
+}
+.scheduleDay .scheduleTile .posterButton { width: 100%; }
+.scheduleDay .scheduleTile .cover { width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.scheduleTile .actions { margin-top: auto; }
+@media (max-width: 600px) {
+  .scheduleGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .scheduleTile { padding: .5rem; }
+
+}
 @media (max-width: 600px) {
   .recommendationGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
   .recommendationTile { padding: .5rem; gap: .5rem; }
@@ -437,4 +460,48 @@
   }
   .previewDialog .enlargedPoster { height: 36dvh; width: min(100%, 220px); object-fit: contain; }
   .previewInfo { min-height: 8rem; }
+}
+
+.backToTop {
+  position: fixed;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  background: var(--paper);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px #0006;
+}
+.backToTop:hover:not(:disabled) { background: var(--selected); }
+@media (max-width: 600px) {
+  .backToTop { right: max(.75rem, env(safe-area-inset-right)); bottom: max(.75rem, env(safe-area-inset-bottom)); }
+}
+
+@media (pointer: coarse) {
+  .fanserviceRow .markLow { position: relative; }
+  .fanserviceRow .markLow::after { content: ""; position: absolute; inset: -8px 0; }
+}
+
+@media (max-width: 600px) {
+  .fanserviceRow .markLow { width: auto; min-height: 26px; padding: .15rem .35rem; }
+}
+
+@media (max-width: 600px) {
+  .backToTop { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+  .backToTop span { display: none; }
+}
+
+.scheduleTile .cardInfo h4 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+.scheduleControls .layoutToggle { background: transparent; color: var(--ink); border-color: var(--control); font-weight: 400; }
+.scheduleControls .layoutToggle:hover { background: var(--hover); }
+.scheduleDay .cardInfo .scheduleMeta { font-size: .75rem; }
+@media (max-width: 600px) {
+  .scheduleControls { flex-wrap: nowrap; gap: .25rem; }
+  .scheduleControls .filterChip { padding-inline: .4rem; gap: .2rem; font-size: .75rem; white-space: nowrap; }
+  .scheduleControls .icon { width: .9rem; height: .9rem; }
 }

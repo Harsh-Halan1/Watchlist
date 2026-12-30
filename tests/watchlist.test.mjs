@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handle } from '../lib/backend.mjs';
 import { airing, isFullyWatched, progressLimit } from '../lib/watch.mjs';
+import { fanserviceLevel } from '../lib/fanservice.mjs';
+import { recommendationSeeds, rankRecommendations } from '../lib/recommendations.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 function request(path, input, { cookie, source = origin } = {}) {
@@ -71,6 +73,16 @@ test('lists saved entries and updates episode progress and status', async () => 
   assert.equal(isFullyWatched({ ...movie, episodes: null }, 1), false);
 });
 
+test('fanservice flags take precedence over personal marks and seeds exclude unstarted lists', () => {
+  assert.equal(fanserviceLevel({ genres: ['Ecchi'] }, true), 'flagged');
+  assert.equal(fanserviceLevel({ tags: [{ name: 'Sexual Content' }] }, false), 'flagged');
+  assert.equal(fanserviceLevel({ tags: [{ name: 'Other', isAdult: true }] }, false), 'flagged');
+  assert.equal(fanserviceLevel({}, true), 'low');
+  assert.equal(fanserviceLevel({}, false), 'unknown');
+  assert.deepEqual(recommendationSeeds([{ status: 'PLANNING', progress: 0 }]), []);
+  assert.deepEqual(rankRecommendations([], [], []), []);
+});
+
 test('requires authorization and loads all AniList list chunks without duplicates', async t => {
   process.env.WATCHLIST_DEMO = '0';
   process.env.ANILIST_CLIENT_ID = 'test-id';
@@ -80,13 +92,38 @@ test('requires authorization and loads all AniList list chunks without duplicate
   assert.equal(start.status, 303);
   const authorization = new URL(start.headers.get('Location'));
   const pendingCookie = start.headers.get('Set-Cookie').split(';')[0];
-  const mock = (id, updatedAt) => ({ updatedAt, media: { id }, status: 'CURRENT', progress: 1 });
+  const mock = (id, updatedAt) => ({ updatedAt, media: { id, title: { english: 'Seed ' + id } }, status: 'CURRENT', progress: 1 });
+  let coldStart = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.endsWith('/oauth/token')) return Response.json({ access_token: 'fake-token' });
     assert.equal(options.headers.Authorization, 'Bearer fake-token');
     const { query, variables } = JSON.parse(options.body);
+    let depth = 0;
+    for (const character of query) {
+      if (character === '{') depth++;
+      if (character === '}') depth--;
+      assert.ok(depth >= 0, 'Unexpected GraphQL closing brace');
+    }
+    assert.equal(depth, 0, 'GraphQL braces must be balanced');
     if (query.includes('Viewer')) return Response.json({ data: { Viewer: { id: 42, name: 'Test' } } });
+    if (query.includes('ForYou')) {
+      return Response.json({ data: { Page: { media: [{ id: variables.ids[0], recommendations: { nodes: [
+        { rating: 8, mediaRecommendation: { id: 80, isAdult: false, status: 'FINISHED' } }
+      ] } }] } } });
+    }
+    if (query.includes('DiscoverPicks')) {
+      assert.ok(variables.excluded.includes(77));
+      return Response.json({ data: { Page: { pageInfo: { hasNextPage: false }, media: [
+        { id: 77, isAdult: false, status: 'FINISHED' },
+        { id: 78, isAdult: false, status: 'FINISHED', tags: [{ name: 'Sexual Content' }] },
+        { id: 79, isAdult: true, status: 'FINISHED' }
+      ] } } });
+    }
+    if (query.includes('SkippedPicks')) return Response.json({ data: { Page: {
+      media: variables.ids.map(id => ({ id, isAdult: false, status: 'FINISHED' }))
+    } } });
     assert.equal(variables.userId, 42);
+    if (coldStart) return Response.json({ data: { MediaListCollection: { hasNextChunk: false, lists: [] } } });
     const first = variables.chunk === 1;
     return Response.json({ data: { MediaListCollection: { hasNextChunk: first, lists: [
       { entries: first ? [mock(1, 50)] : [mock(1, 50), mock(2, 60)] },
@@ -98,6 +135,19 @@ test('requires authorization and loads all AniList list chunks without duplicate
   const cookie = callback.headers.get('Set-Cookie').split(';')[0];
   const list = await (await request('/api/watchlist', undefined, { cookie })).json();
   assert.deepEqual(list.map(entry => entry.media.id), [2, 1]);
+  const personalizedResponse = await request('/api/recommendations', { skipped: [77] }, { cookie });
+  assert.equal(personalizedResponse.status, 200);
+  const personalized = await personalizedResponse.json();
+  assert.equal(personalized.hasSeeds, true);
+  assert.equal(personalized.items[0].media.id, 80);
+  assert.ok(personalized.items[0].because.english.startsWith('Seed '));
+  coldStart = true;
+  const picks = await (await request('/api/recommendations', { skipped: [77] }, { cookie })).json();
+  assert.equal(picks.hasSeeds, false);
+  assert.deepEqual(picks.items.map(item => [item.media.id, item.fanservice, item.because]), [[78, 'flagged', null]]);
+  const skipped = await (await request('/api/recommendations', { skipped: [77], showSkipped: true }, { cookie })).json();
+  assert.deepEqual(skipped.items.map(item => item.media.id), [77]);
+  assert.equal((await request('/api/recommendations', { skipped: ['bad'] }, { cookie })).status, 400);
 });
 
 

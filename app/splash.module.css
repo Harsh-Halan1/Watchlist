@@ -1,0 +1,47 @@
+.splash {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  gap: .6rem;
+  text-align: center;
+}
+
+.logoWrap {
+  border-radius: 20%;
+  padding: 2px;
+  margin-bottom: .5rem;
+  background: linear-gradient(135deg, #48e7ef, #a981ff);
+  box-shadow: 0 0 28px #49ddec35;
+}
+
+.logo { display: block; border-radius: 19%; }
+.content h1 { font-size: 1.65rem; letter-spacing: -.035em; line-height: 1.2; }
+.content p { color: var(--muted); font-size: .9rem; }
+.progress {
+  width: 112px;
+  height: 3px;
+  overflow: hidden;
+  margin-top: .4rem;
+  border-radius: 999px;
+  background: var(--line);
+}
+.progress span {
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress span { animation: loading 1.25s ease-in-out infinite alternate; }
+  @keyframes loading { from { transform: translateX(0); } to { transform: translateX(122%); } }
+}

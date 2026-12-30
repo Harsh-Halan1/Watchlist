@@ -15,6 +15,14 @@ Open [Anime Tracker](http://127.0.0.1:4173) and choose **Connect AniList**. The 
 
 Use the sun or moon button in the header to switch themes. The app starts with your system preference and saves your selection in this browser.
 
+## Launch screens
+
+The initial loading screen uses the cassette icon and follows the selected theme. It disappears when the initial session and watchlist requests finish. Refreshing the list does not reopen it.
+
+Installed Android apps use the manifest's background color and icons for the system splash. Installed iOS apps can use the matching startup images in `public/splash` for the supported screen sizes and orientations. Other devices may show their browser's default launch screen.
+
+After changing `public/icon-512.png`, run `npm.cmd run splash:generate` to rebuild the iOS startup images. Reinstalling the app may be necessary to refresh cached launch assets.
+
 ## Track a show
 
 - **Add anime** searches AniList for a title or season. Open a result to set progress and status.
@@ -25,9 +33,11 @@ Use the sun or moon button in the header to switch themes. The app starts with y
 
 ## Find recommendations
 
-Open **For You** after connecting AniList. Picks come from community recommendations for up to six titles you’ve started or completed. The tracker prioritizes higher personal scores and skips titles you rated under 70 out of 100, dropped titles, and titles you haven’t started. It excludes adult titles and anything already on your watchlist. Use **Refresh picks** after updating your AniList history or ratings.
+Open **For You** after connecting AniList. Picks come from community recommendations for up to six titles you’ve started or completed. The tracker prioritizes higher personal scores and skips titles you rated under 70 out of 100, dropped titles, and titles you haven’t started. When personal picks are scarce, popular AniList titles fill the list, including when you have no viewing history. Adult titles, skipped picks, and anything already on your watchlist are excluded from new picks. Use **Refresh picks** after updating your AniList history or ratings.
 
-Use **Airing now** or **Finished airing** to filter by AniList's release status. AniList tags can flag sexual content, but a missing tag leaves the fanservice level unknown. If you know a pick has low fanservice, mark it on its card. **Low fanservice** shows those marks. When account sync is enabled, the tracker syncs low fanservice marks and skipped picks when you open **For You** or choose **Refresh picks**.
+Use **Airing now** or **Finished airing** to filter by AniList's release status. AniList tags can flag sexual content, but a missing tag leaves the fanservice level unknown. Fanservice labels and personal low marks are available in **Watchlist**, **For You**, and **Schedule**. A low mark is a personal assessment and does not override an AniList flag. Use the fanservice filters to narrow each view. When account sync is enabled, the tracker syncs low marks and skipped picks across devices. **Skipped picks** and **Refresh picks** appear above the recommendations.
+
+Use **Grid view** in **Schedule** to switch between the episode list and poster cards. The schedule remains grouped by day.
 
 Select a poster in the watchlist, search results, or **For You** to see a larger image, genres, the AniList community score, and the synopsis when available. Choose **Read more** to expand a long synopsis.
 
