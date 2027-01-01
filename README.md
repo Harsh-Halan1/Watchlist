@@ -25,7 +25,8 @@ After changing `public/icon-512.png`, run `npm.cmd run splash:generate` to rebui
 
 ## Track a show
 
-- **Add anime** searches AniList for a title or season. Open a result to set progress and status.
+- **Add anime** searches AniList for a title or season. Open a result to set progress, status, and an optional rating. New entries start with the available episode count. Selecting **Plan to Watch** for a new entry resets progress to 0. Existing entries retain their progress.
+- The entry dialog focuses and selects the episode count when opened. Press **Enter** in the episode or rating field to save.
 - **+1** logs one episode for a show in **Continue Watching**. **Edit** lets you change the episode count or the watch status.
 - Airing cards show the watched, aired, and total counts when available, plus the next scheduled episode in your browser's local time. If 9 of 12 episodes have aired, the tracker accepts up to 9. Choose **Refresh** to check the latest schedule.
 - If AniList's schedule is missing or stale, you can keep or lower your saved count and change the watch status. If you previously saved a count above the airing limit, use **Edit** to correct it.
@@ -37,7 +38,14 @@ Open **For You** after connecting AniList. Picks come from community recommendat
 
 Use **Airing now** or **Finished airing** to filter by AniList's release status. AniList tags can flag sexual content, but a missing tag leaves the fanservice level unknown. Fanservice labels and personal low marks are available in **Watchlist**, **For You**, and **Schedule**. A low mark is a personal assessment and does not override an AniList flag. Use the fanservice filters to narrow each view. When account sync is enabled, the tracker syncs low marks and skipped picks across devices. **Skipped picks** and **Refresh picks** appear above the recommendations.
 
-Use **Grid view** in **Schedule** to switch between the episode list and poster cards. The schedule remains grouped by day.
+## Browse and navigate
+
+- **Watchlist** supports title search, sorting, genre and fanservice filters. Use **Compact view** to change the list density.
+- **For You** supports airing status, genre and fanservice filters. Skipping or adding a pick updates the current cards without fetching a new set. **Refresh picks** and returning to For You fetch fresh recommendations.
+- Fanservice filters use **Any**, **Low**, **Flagged** and **Unknown**. Flagged refers to AniList's content flags.
+- **Schedule** groups upcoming episodes by day. Use the layout button to switch between list and poster grid. The browser remembers the selected layout locally. **My watchlist** limits the schedule to tracked titles, and **Refresh** checks for updates.
+- The poster grid limits titles to two lines. Select a poster for details.
+- **Back to top** appears after scrolling in Watchlist, For You and Schedule. On mobile it is an arrow-only button.
 
 Select a poster in the watchlist, search results, or **For You** to see a larger image, genres, the AniList community score, and the synopsis when available. Choose **Read more** to expand a long synopsis.
 
@@ -99,3 +107,11 @@ In Firebase Console, open **Authentication → Users** and send a password reset
 
 Use the same Firebase project and Vercel environment variables. The email link remains available as a fallback.
 
+
+## CI and deployments
+
+GitHub Actions runs `npm ci`, `npm test`, and `npm run build` on pushes and pull requests that change application or configuration files. Changes confined to `README.md` and Markdown files under `docs/` skip this workflow. You can also run it manually from the Actions tab.
+
+Vercel handles deployments through its Git integration. The repository's `vercel.json` runs `scripts/ignore-build.mjs` before building. It compares the current commit with the last successful deployment on the branch and skips builds when only those documentation files changed. Vercel may show a canceled deployment entry for a skipped build.
+
+The first deployment on a branch, or a deployment where the previous commit is unavailable, builds normally. Mixed code and documentation changes also build. The GitHub Actions checks and Vercel deployment run independently. To require CI before merging, configure a required `verify` check in GitHub branch protection. Path-skipped workflows can leave required checks pending, so account for documentation-only pull requests before enabling that requirement.
