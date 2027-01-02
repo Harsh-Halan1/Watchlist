@@ -43,7 +43,7 @@ Use **Airing now** or **Finished airing** to filter by AniList's release status.
 - **Watchlist** supports title search, sorting, genre and fanservice filters. Use **Compact view** to change the list density.
 - **For You** supports airing status, genre and fanservice filters. Skipping or adding a pick updates the current cards without fetching a new set. **Refresh picks** and returning to For You fetch fresh recommendations.
 - Fanservice filters use **Any**, **Low**, **Flagged** and **Unknown**. Flagged refers to AniList's content flags.
-- **Schedule** groups upcoming episodes by day. Use the layout button to switch between list and poster grid. The browser remembers the selected layout locally. **My watchlist** limits the schedule to tracked titles, and **Refresh** checks for updates.
+- **Schedule** offers local-date buttons for the next rolling 168 hours. Select a date to see its episodes. Empty dates at the window boundaries are hidden, while empty dates between populated days remain visible. Scroll the date selector horizontally on narrow screens. Use the layout button to switch between list and poster grid. The browser remembers the selected layout locally. **My watchlist** limits the schedule to tracked titles, and **Refresh** checks for updates.
 - The poster grid limits titles to two lines. Select a poster for details.
 - **Back to top** appears after scrolling in Watchlist, For You and Schedule. On mobile it is an arrow-only button.
 

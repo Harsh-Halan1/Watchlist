@@ -505,3 +505,36 @@
   .scheduleControls .filterChip { padding-inline: .4rem; gap: .2rem; font-size: .75rem; white-space: nowrap; }
   .scheduleControls .icon { width: .9rem; height: .9rem; }
 }
+
+.scheduleDates {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: .5rem;
+  margin: 1rem 0;
+}
+.scheduleDate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-height: 64px;
+  border: 1px solid var(--control);
+  border-radius: .65rem;
+  background: var(--input);
+  color: var(--ink);
+  cursor: pointer;
+}
+.scheduleDate span { font-size: .8rem; color: var(--muted); }
+.scheduleDate[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.scheduleDate:hover { border-color: var(--accent); }
+.scheduleDay .scheduleDayHeading { margin: .5rem 0; min-height: 0; cursor: default; }
+@media (max-width: 760px) {
+  .scheduleDates { grid-auto-columns: minmax(66px, 1fr); overflow-x: auto; padding: .2rem; }
+  .scheduleDate { min-height: 56px; }
+}

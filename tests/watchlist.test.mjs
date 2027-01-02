@@ -226,3 +226,19 @@ test('hosted flow requires the verified owner and validates the OAuth callback a
   assert.equal((await (await call('/api/session', { cookie: connection })).json()).signedIn, false);
 });
 
+
+import { scheduleDays, WEEK_MS } from '../lib/schedule-days.mjs';
+test('rolling schedule trims empty boundaries and retains empty interior dates', () => {
+  const start = new Date(2027, 0, 2, 11, 15).getTime();
+  const item = ms => ({ airingAt: ms / 1000 });
+  const all = scheduleDays([item(start), item(start + 1000), item(start + WEEK_MS - 1000), item(start + WEEK_MS)], start);
+  assert.equal(all.length, 8);
+  assert.equal(all[0].key, '2027-01-02');
+  assert.equal(all[7].key, '2027-01-09');
+  assert.equal(all[0].episodes.length, 1);
+  assert.equal(all[7].episodes.length, 1);
+  const trimmed = scheduleDays([item(new Date(2027, 0, 3, 12).getTime()), item(new Date(2027, 0, 8, 12).getTime())], start);
+  assert.equal(trimmed.length, 6);
+  assert.equal(trimmed[0].key, '2027-01-03');
+  assert.deepEqual(scheduleDays([], start), []);
+});

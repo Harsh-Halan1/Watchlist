@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { airing, isFullyWatched, progressLimit } from '../lib/watch.mjs';
 import { fanserviceLevel } from '../lib/fanservice.mjs';
+import { scheduleDays as groupScheduleDays } from '../lib/schedule-days.mjs';
 import AppSplash from './splash';
 import styles from './watchlist.module.css';
 
@@ -233,6 +234,8 @@ export default function Watchlist() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [view, setView] = useState<'watchlist' | 'recommendations' | 'schedule'>('watchlist');
   const [scheduled, setScheduled] = useState<ScheduledEpisode[] | null>(null);
+  const [scheduleStart, setScheduleStart] = useState(() => Date.now());
+  const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleError, setScheduleError] = useState('');
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [trackedOnly, setTrackedOnly] = useState(false);
@@ -350,6 +353,7 @@ export default function Watchlist() {
   }
 
   async function loadSchedule() {
+    setScheduleStart(Date.now());
     setLoadingSchedule(true);
     setScheduleError('');
     try { setScheduled(await api<ScheduledEpisode[]>('/api/schedule')); }
@@ -592,15 +596,13 @@ export default function Watchlist() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [view, recommendationLimit, visibleRecommendations.length, loadingRecommendations]);
-  const scheduleDays = new Map<string, ScheduledEpisode[]>();
-  for (const item of scheduled ?? []) {
-    if (item.airingAt * 1000 <= Date.now() || (trackedOnly && !tracked.has(item.media.id)) ||
-        (scheduleFanservice !== 'all' && scheduleFanservice !== fanserviceLevel(item.media, lowTitles.includes(item.media.id)))) continue;
-    const day = new Date(item.airingAt * 1000).toLocaleDateString(undefined, { dateStyle: 'full' });
-    const episodes = scheduleDays.get(day) ?? [];
-    episodes.push(item);
-    scheduleDays.set(day, episodes);
-  }
+  const filteredSchedule = (scheduled ?? []).filter(item =>
+    (!trackedOnly || tracked.has(item.media.id)) &&
+    (scheduleFanservice === 'all' || scheduleFanservice === fanserviceLevel(item.media, lowTitles.includes(item.media.id))));
+  const scheduleDays = groupScheduleDays(filteredSchedule, scheduleStart) as {
+    key: string; date: number; episodes: ScheduledEpisode[];
+  }[];
+  const selectedDay = scheduleDays.find(day => day.key === scheduleDate) ?? scheduleDays[0];
 
   if (booting) return <AppSplash />;
 
@@ -639,7 +641,7 @@ export default function Watchlist() {
         }}><ControlLabel icon="sparkle">For You</ControlLabel></button>
         <button className={styles.secondary} title="Schedule" aria-pressed={view === 'schedule'} onClick={() => {
           navigateView('schedule');
-          if (!scheduled && !loadingSchedule) void loadSchedule();
+          if (view !== 'schedule' && !loadingSchedule) void loadSchedule();
         }}><ControlLabel icon="calendar">Schedule</ControlLabel></button>
         {view === "watchlist" && <button type="button" className={styles.compactToggle + " " + styles.secondary} aria-pressed={compact} title="Compact view" onClick={() => { const next = !compact; setCompact(next); try { localStorage.setItem("watchlist-compact", String(next)); } catch {} }}><ControlLabel icon="compact">Compact view</ControlLabel></button>}
         {view !== "schedule" && <button type="button" className={styles.navFilter + " " + styles.secondary} aria-expanded={view === "watchlist" ? filtersOpen : recommendationFiltersOpen} aria-controls={view === "watchlist" ? "watchlist-filters" : "recommendation-filters"} onClick={() => view === "watchlist" ? setFiltersOpen(v => !v) : setRecommendationFiltersOpen(v => !v)}><ControlLabel icon="status">Filters</ControlLabel></button>}
@@ -713,15 +715,25 @@ export default function Watchlist() {
           </div>
           {loadingSchedule ? <p role="status">Loading the airing schedule.</p>
             : scheduleError ? <p role="alert">{scheduleError}</p>
-            : !scheduleDays.size ? <p>{scheduleFanservice !== 'all' ? 'No episodes match these filters.' : trackedOnly
+            : !selectedDay ? <p>{scheduleFanservice !== 'all' ? 'No episodes match these filters.' : trackedOnly
               ? 'No episodes from your watchlist are scheduled in the next 7 days.'
               : 'No upcoming episodes listed for the next 7 days.'}</p>
-            : [...scheduleDays].map(([day, episodes]) => <details key={day} className={styles.scheduleDay}>
-              <summary className={styles.scheduleDayHeading}>
-                <span>{day}</span>
-                <span className={styles.count}>{episodes.length} {episodes.length === 1 ? 'episode' : 'episodes'}</span>
-              </summary>
-              <ul className={scheduleGrid ? styles.scheduleGrid : styles.cards}>{episodes.map(({ id, media, episode, airingAt }) => <li key={id} className={scheduleGrid ? styles.scheduleTile : styles.card}>
+            : <>
+              <div className={styles.scheduleDates} role="group" aria-label="Schedule dates">
+                {scheduleDays.map(day => <button type="button" key={day.key}
+                  className={styles.scheduleDate} aria-pressed={selectedDay.key === day.key}
+                  onClick={() => setScheduleDate(day.key)}>
+                  <strong>{new Date(day.date).toLocaleDateString(undefined, { weekday: 'short' })}</strong>
+                  <span>{new Date(day.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                </button>)}
+              </div>
+              <section className={styles.scheduleDay} aria-label={new Date(selectedDay.date).toLocaleDateString(undefined, { dateStyle: 'full' })}>
+                <p className={styles.scheduleDayHeading}>
+                  {new Date(selectedDay.date).toLocaleDateString(undefined, { dateStyle: 'full' })}
+                  <span className={styles.count}>{selectedDay.episodes.length} {selectedDay.episodes.length === 1 ? 'episode' : 'episodes'}</span>
+                </p>
+                {!selectedDay.episodes.length && <p className={styles.muted}>No episodes scheduled for this day.</p>}
+              <ul className={scheduleGrid ? styles.scheduleGrid : styles.cards}>{selectedDay.episodes.map(({ id, media, episode, airingAt }) => <li key={id} className={scheduleGrid ? styles.scheduleTile : styles.card}>
                 <PosterButton media={media} onPreview={setPreview} />
                 <div className={styles.cardInfo}>
                   <h4>{displayName(media)}</h4>
@@ -737,7 +749,8 @@ export default function Watchlist() {
                     onClick={() => void openEntry(media)}><ControlLabel icon="add">Add to list</ControlLabel></button>
                 </div>}
               </li>)}</ul>
-            </details>)}
+              </section>
+            </>}
         </section>
         : view === 'recommendations' ? <section className={styles.section} aria-labelledby="for-you-title">
           <div id="recommendation-filters" className={styles.recommendationFilters + " " + styles.filterPanel} hidden={!recommendationFiltersOpen}>
